@@ -1,0 +1,34 @@
+# 2D incompressible Navier-Stokes, vorticity-streamfunction form.
+# nu = re_scale / Re
+
+data:
+  system: navier_stokes_2d
+  parameter: reynolds
+  regimes: [800, 900, 1000, 1100, 1200, 1300, 1400,
+            1500, 1600, 1700, 1800, 1900, 2000]
+  train_regimes: [1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800]
+  test_regimes:  [800, 900, 1900, 2000]
+
+solver:
+  nx: 128
+  ny: 128
+  Lx: 6.283185307179586
+  Ly: 6.283185307179586
+  dt: 2.5e-4
+  save_every: 20
+  n_snapshots: 1000
+  channels: [omega]
+  alpha: 0.0
+  forcing_amp: 0.0
+  forcing_k: 0
+  ic_kind: random_spectral
+  ic_seed: 0
+  ic_peak_k: 4
+  dtype: float32
+  re_scale: 12.0
+
+family:
+  fit_hi: 800
+
+eval:
+  horizons: [1, 25, 50, 100, 200, 400, 550]

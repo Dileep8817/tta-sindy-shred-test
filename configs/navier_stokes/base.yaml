@@ -1,0 +1,60 @@
+# Defaults for every experiment.
+# systems/<name>.yaml overrides these; sweeps override those.
+# Any key not listed here is rejected as unknown.
+
+seed: 0
+device: cuda            # FLIP TO cuda BEFORE SHIPPING (mps -> cpu fallback on cluster)
+save_fields: false
+
+data:
+  dir: data
+  system: null                # set by systems/*.yaml
+  parameter: null             # name of the swept parameter
+  regimes: []                 # every regime to simulate
+  train_regimes: []           # source regimes
+  test_regimes: []            # held out; only the calibration window is read
+  val_snapshots: 100          # per source regime, SHRED model selection
+  test_snapshots: 100         # per source regime, SHRED internal test split
+
+sensors:
+  num: 32
+  placement: random           # random | linspace
+  channels: null              # null = all channels
+  seed: 0                     # placement seed, independent of `seed`
+  noise: 0.0                  # gaussian sigma as a fraction of sensor std
+
+model:
+  latent_dim: 12
+  poly_order: 2
+  lags: 20
+
+train:
+  num_epochs: 800
+  thres_epoch: 200
+  lr: 1.0e-3
+  sindy_regularization: 10.0
+  threshold: 0.25
+  batch_size: 128
+
+family:
+  fit_lo: 0
+  fit_hi: null                # null = all available latent rows
+  order_c: 1                  # 1 = affine Xi(c) = Xi0 + c Xi1
+  ridge_xi0: 1.0e-2
+  ridge_xi1: 1.0e-2
+  ridge_dw0: 1.0e-3
+  ridge_dw1: 1.0e-2
+
+tta:
+  calib_window: 200           # calibration window length, rows 1..C
+  lambda_dyn: 1.0e-3
+  lambda_dec: 1.0
+  c_max: 3.0                  # design box for c; must cover max|c_true|
+  bracket_grid: 61
+  lm_max_iter: 50
+  lm_mu0: 1.0e-3
+  lm_fd_eps: 1.0e-3
+
+eval:
+  horizons: [1, 25, 50, 100, 200, 500, 1000]
+  arms: [no_adapt, decoder_only, dynamics_only, full]

@@ -1,0 +1,142 @@
+seed: 42
+device: cuda
+save_fields: false
+data:
+  dir: data
+  system: navier_stokes_2d
+  parameter: reynolds
+  regimes:
+  - 800
+  - 900
+  - 1000
+  - 1100
+  - 1200
+  - 1300
+  - 1400
+  - 1500
+  - 1600
+  - 1700
+  - 1800
+  - 1900
+  - 2000
+  train_regimes:
+  - 1000
+  - 1100
+  - 1200
+  - 1300
+  - 1400
+  - 1500
+  - 1600
+  - 1700
+  - 1800
+  test_regimes:
+  - 800
+  - 900
+  - 1900
+  - 2000
+  val_snapshots: 100
+  test_snapshots: 100
+sensors:
+  num: 32
+  placement: random
+  channels: null
+  seed: 0
+  noise: 0.0
+model:
+  latent_dim: 12
+  poly_order: 2
+  lags: 20
+train:
+  num_epochs: 800
+  thres_epoch: 200
+  lr: 0.001
+  sindy_regularization: 10.0
+  threshold: 0.25
+  batch_size: 128
+family:
+  fit_lo: 0
+  fit_hi: 800
+  order_c: 1
+  ridge_xi0: 0.01
+  ridge_xi1: 0.01
+  ridge_dw0: 0.001
+  ridge_dw1: 0.01
+tta:
+  calib_window: 200
+  lambda_dyn: 0.001
+  lambda_dec: 1.0
+  c_max: 3.0
+  bracket_grid: 61
+  lm_max_iter: 50
+  lm_mu0: 0.001
+  lm_fd_eps: 0.001
+eval:
+  horizons:
+  - 1
+  - 25
+  - 50
+  - 100
+  - 200
+  - 400
+  arms:
+  - no_adapt
+  - decoder_only
+  - dynamics_only
+  - full
+solver:
+  nx: 128
+  ny: 128
+  Lx: 6.283185307179586
+  Ly: 6.283185307179586
+  dt: 0.00025
+  save_every: 20
+  n_snapshots: 1000
+  channels:
+  - omega
+  alpha: 0.0
+  forcing_amp: 0.0
+  forcing_k: 0
+  ic_kind: random_spectral
+  ic_seed: 0
+  ic_peak_k: 4
+  dtype: float32
+  re_scale: 12.0
+derived:
+  dt_out: 0.005
+  state_dim: 16384
+  n_channels: 1
+  sensor_locations:
+  - 44
+  - 270
+  - 550
+  - 670
+  - 1230
+  - 2867
+  - 2877
+  - 4412
+  - 4541
+  - 5035
+  - 6454
+  - 8241
+  - 8359
+  - 8899
+  - 9079
+  - 9166
+  - 9928
+  - 10349
+  - 10416
+  - 10626
+  - 10985
+  - 11940
+  - 11953
+  - 12529
+  - 13306
+  - 13358
+  - 13869
+  - 13910
+  - 14042
+  - 14936
+  - 15309
+  - 15888
+  config_hash: 41a8954632c2
+  train_hash: 18a1fa4a915a

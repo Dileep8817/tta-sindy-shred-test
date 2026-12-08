@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psindy-shred-tta"
+version = "0.1.0"
+description = "Test-Time Adaptation of Parametric Dynamics from Sparse Sensors"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Dileep Avula" },
+    { name = "Mars Liyao Gao" },
+    { name = "Yuxuan Bao" },
+]
+dependencies = [
+    "numpy>=1.21",
+    "scipy>=1.8",
+    "pandas>=2.0",
+    "matplotlib>=3.5",
+    "scikit-learn>=1.0",
+    "torch>=2.0",
+    "pysindy>=1.7.5",
+    "pyyaml>=6.0",
+    "tqdm>=4.65",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
