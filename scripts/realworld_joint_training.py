@@ -246,7 +246,9 @@ def adapt(cfg, model, data, regimes, get, dt, sensors, c_of, seed):
                 z_ref, x_ref = z[calib - 1:calib + hs[-1]], x_true[calib - 1:calib + hs[-1]]
                 for arm, (xi_a, dw_a, db_a) in spec.items():
                     z_pred, x_pred = deploy(model, z[calib - 1], xi_a, hs[-1], dt, p, dw_a, db_a)
-                    x_dec = model._scaler.inverse_transform(x_pred.numpy())
+                    x_np = x_pred.numpy()
+                    x_np[~np.isfinite(x_np)] = np.nan   # a diverged rollout gives inf; the scaler only accepts NaN
+                    x_dec = model._scaler.inverse_transform(x_np)
                     for h in hs:
                         rows.append({
                             "seed": seed, "calib": calib, "ridge_dw1": r_dw, "mu": str(mu),
