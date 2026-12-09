@@ -8,6 +8,8 @@
 #   python scripts/joint_training_experiment.py --merge          # parts -> one csv + one figure
 #   python scripts/joint_training_experiment.py --data-only      # simulate the NS data and exit
 #   python scripts/joint_training_experiment.py --time-epochs 5  # time a few epochs and exit
+#   python scripts/joint_training_experiment.py --threshold 0 --horizons 1 25 50 100 200 400 550 \
+#       --calibs 200 --joint-only --out joint_training_h550     # adaptation-only rerun from saved models
 
 import argparse
 import sys
@@ -17,6 +19,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
 import torch
@@ -33,11 +36,15 @@ MAIN = sorted((ROOT / "configs/navier_stokes/generated/main").glob("*.yaml"))
 RIDGES = [1e-2, 1e-3, 1e-4, 1e-5]   # swept on both slope matrices, Xi1 and dW1
 THRESHOLDS = [0.0, 0.025, 0.063]    # STLS threshold on Xi0, Xi1; 0 = no pruning, others = upstream E-SINDy levels
 CALIBS = [50, 100, 200]             # calibration windows C
-OUT_CSV = ROOT / "results" / "joint_training_experiment.csv"
-PARTS = ROOT / "results" / "joint_training_parts"
-OUT_FIG = ROOT / "figures" / "joint_training_experiment.pdf"
+OUT_CSV = ROOT / "results" / "NS" / "joint_training_experiment.csv"
+PARTS = ROOT / "results" / "NS" / "joint_training_parts"
+OUT_FIG = ROOT / "figures" / "NS" / "joint_training_experiment.pdf"
+HORIZONS, JOINT_ONLY = None, False
 LABELS = {"no_adapt": "No adapt", "decoder_only": "Decoder only",
           "dynamics_only": "Dynamics only", "full": "Full"}
+ARM_STYLE = {"no_adapt": ("#8c8c8c", "--"), "decoder_only": ("#e69f00", "-."),   # paper colors
+             "dynamics_only": ("#56a0d3", ":"), "full": ("#009e73", "-")}
+YTICKS = [0.002, 0.003, 0.005, 0.007, 0.01, 0.015, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.5]
 
 
 class JointSHRED(torch.nn.Module):
@@ -141,8 +148,8 @@ def adapt(cfg, model, data, regimes, dt, sensors, seed, threshold):
     net = model._shred
     xi_joint = tuple((w * m).detach().double() for w, m in ((net.xi0, net.mask0), (net.xi1, net.mask1)))
     # joint: Xi0, Xi1 straight from training; ridge: post-hoc family refit with the Xi1 ridge swept
-    families = [("joint", np.nan, xi_joint)] + [
-        ("ridge", r, fit_dynamics_family(z_src, c_src, dt, p, fam["ridge_xi0"], r)) for r in RIDGES]
+    families = [("joint", np.nan, xi_joint)] + ([] if JOINT_ONLY else [
+        ("ridge", r, fit_dynamics_family(z_src, c_src, dt, p, fam["ridge_xi0"], r)) for r in RIDGES])
 
     rows = []
     for r_dw in RIDGES:
@@ -173,45 +180,43 @@ def adapt(cfg, model, data, regimes, dt, sensors, seed, threshold):
 
 
 def plot(df, cfg):
+    # paper horizon figure: median over (seed, test regime), shaded interquartile range, log y.
+    # one panel: lowest threshold present (0 = no pruning), config C and lambda_W1, joint family
     keys = ["threshold", "calib", "family", "ridge_xi1", "ridge_dw1", "mu", "seed"]
     finite = df.groupby(keys, dropna=False).decoded_rel.transform(lambda v: np.isfinite(v).all())
     df = df[finite.astype(bool)]  # a seed that diverges in any arm is excluded for all four arms
-    same = lambda s, v: s.isna() if pd.isna(v) else s == v
-    curve = lambda d: d.groupby(["arm", "horizon", "mu"]).decoded_rel.median().groupby(["arm", "horizon"]).mean()
+    d = df[(df.family == "joint") & (df.threshold == df.threshold.min())
+           & (df.calib == cfg["tta"]["calib_window"]) & np.isclose(df.ridge_dw1, cfg["family"]["ridge_dw1"])]
+    q = (d.groupby(["arm", "horizon"]).decoded_rel
+         .quantile([0.25, 0.5, 0.75], interpolation="lower").unstack())
+    q.columns = ["q1", "line", "q3"]
 
-    df = df[df.calib == 200]
-    ths = sorted(df.threshold.unique())
-    fig, axes = plt.subplots(2, len(ths), figsize=(3.6 * len(ths), 5.8), sharey=True, squeeze=False)
-    # rows: family source; columns: STLS threshold; all panels at C = 200
-    for ax, (kind, th) in zip(axes.ravel(), [(k, th) for k in ("joint", "ridge") for th in ths]):
-        tag = f"{'Jointly trained' if kind == 'joint' else 'Post-hoc ridge'} family, " + rf"$\tau$ = {th:g}"
-        d = df[(df.family == kind) & (df.threshold == th)]
-        if d.empty:
-            continue
-        # panel shows the slope-ridge pair with the lowest Full error averaged over horizons
-        score = (d[d.arm == "full"].groupby(["ridge_xi1", "ridge_dw1", "mu", "horizon"], dropna=False)
-                 .decoded_rel.median().groupby(["ridge_xi1", "ridge_dw1"], dropna=False).mean())
-        rx, rw = score.idxmin()
-        c = curve(d[same(d.ridge_xi1, rx) & same(d.ridge_dw1, rw)])
-        for arm in ARMS:
-            ax.plot(c[arm].index, c[arm].values, marker="o", ms=3, label=LABELS[arm])
-        xi_tag = "trained" if pd.isna(rx) else f"{rx:g}"
-        ax.set_title(f"{tag}\n" + rf"$\lambda_{{\Xi,1}}$ = {xi_tag}, $\lambda_{{W,1}}$ = {rw:g}", fontsize=9)
-        ax.set_yscale("log")
-        ax.set_xlabel("Forecast horizon")
-    for ax in axes[:, 0]:
-        ax.set_ylabel("Decoded relative error\n(mean of per-regime medians)")
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="center left", bbox_to_anchor=(1.0, 0.5), frameon=False)
-    fig.suptitle(rf"$s$ = {cfg['sensors']['num']}, $L$ = {cfg['model']['lags']}, "
-                 rf"$d_z$ = {cfg['model']['latent_dim']}, $C$ = 200", fontsize=9)
-    fig.tight_layout()
+    plt.rcParams.update({"font.size": 9, "axes.labelsize": 9, "axes.titlesize": 10,
+                         "legend.fontsize": 7, "xtick.labelsize": 8, "ytick.labelsize": 8})
+    fig, ax = plt.subplots(figsize=(3.4, 2.6), constrained_layout=True)
+    for arm, label in LABELS.items():
+        c, (color, ls) = q.loc[arm], ARM_STYLE[arm]
+        ax.fill_between(c.index, c.q1, c.q3, color=color, alpha=0.12, lw=0)
+        ax.plot(c.index, c.line, ls=ls, color=color, lw=1.6, marker="o", ms=3.5, label=label)
+    lo, hi = 0.85 * q.q1.min(), 2.6 * q.q3.max()  # headroom keeps the legend off the curves
+    ax.set_yscale("log")
+    ax.set_ylim(lo, hi)
+    # labelled ticks inside the range instead of a single decade label
+    ax.yaxis.set_major_locator(mticker.FixedLocator([t for t in YTICKS if lo <= t <= hi]))
+    ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%g"))
+    ax.yaxis.set_minor_formatter(mticker.NullFormatter())
+    ax.set_xlabel("Forecast horizon (steps)")
+    ax.set_ylabel("Relative error (decoded)")
+    ax.set_title("Reconstruction error vs horizon")
+    ax.legend(loc="upper left", ncol=2, frameon=True, columnspacing=1.0, handlelength=2.2)
     OUT_FIG.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT_FIG, bbox_inches="tight")
+    fig.savefig(OUT_FIG, dpi=300, bbox_inches="tight")
 
 
 def run_job(path, threshold, time_epochs=None):
     cfg = cfgmod.load_resolved(path)
+    if HORIZONS:  # evaluation-only override; the train hash, and so the saved model, is unchanged
+        cfg["eval"]["horizons"] = HORIZONS
     seed = int(cfg["seed"])
     set_seeds(seed)
     device = resolve_device(cfg["device"])
@@ -237,7 +242,7 @@ def run_job(path, threshold, time_epochs=None):
         return print(f"{per:.2f} s/epoch on {device} -> about {per * 800 / 60:.0f} min for 800 epochs")
 
     # trained model cached by train hash and threshold, so reruns only redo the adaptation
-    ckpt = ROOT / "checkpoints" / f"joint_{cfg['derived']['train_hash']}_s{seed:02d}_t{threshold:g}.pt"
+    ckpt = ROOT / "checkpoints" / "NS" / f"joint_{cfg['derived']['train_hash']}_s{seed:02d}_t{threshold:g}.pt"
     if ckpt.exists():
         net, scaler = torch.load(ckpt, weights_only=False)
     else:
@@ -255,8 +260,11 @@ def run_job(path, threshold, time_epochs=None):
 
 def merge():
     parts = sorted(PARTS.glob("*.csv"))
-    df = pd.concat([pd.read_csv(p) for p in parts], ignore_index=True)
-    df.to_csv(OUT_CSV, index=False)
+    if parts:
+        df = pd.concat([pd.read_csv(p) for p in parts], ignore_index=True)
+        df.to_csv(OUT_CSV, index=False)
+    else:  # parts already deleted: redraw from the merged csv
+        df = pd.read_csv(OUT_CSV)
     plot(df, cfgmod.load_resolved(MAIN[0]))
     print(f"{len(parts)} parts -> {OUT_CSV}\nfigure -> {OUT_FIG}")
 
@@ -268,7 +276,20 @@ def main():
     ap.add_argument("--merge", action="store_true")
     ap.add_argument("--data-only", action="store_true")
     ap.add_argument("--time-epochs", type=int, default=None)
+    ap.add_argument("--horizons", type=int, nargs="+", default=None)
+    ap.add_argument("--calibs", type=int, nargs="+", default=None)
+    ap.add_argument("--joint-only", action="store_true")
+    ap.add_argument("--out", default="joint_training_experiment")
     args = ap.parse_args()
+
+    # optional overrides: horizons, calibration windows, joint family only, and output names
+    global HORIZONS, CALIBS, JOINT_ONLY, OUT_CSV, OUT_FIG, PARTS
+    HORIZONS, JOINT_ONLY = args.horizons, args.joint_only
+    CALIBS = args.calibs or CALIBS
+    OUT_CSV = ROOT / "results" / "NS" / f"{args.out}.csv"
+    OUT_FIG = ROOT / "figures" / "NS" / f"{args.out}.pdf"
+    PARTS = ROOT / "results" / "NS" / ("joint_training_parts" if args.out == "joint_training_experiment"
+                                else f"{args.out}_parts")
 
     if args.merge:
         return merge()

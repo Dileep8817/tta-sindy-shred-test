@@ -48,6 +48,9 @@ def _vorticity(row, T, H, W):
     u, v = (_array(row[k]).reshape(T, H, W) for k in ("u", "v"))
     return np.gradient(v, x[0], axis=2) - np.gradient(u, y[:, 0], axis=1)
 
+def _field(row, T, H, W, field):
+    return _vorticity(row, T, H, W) if field == "vo" else _array(row[field]).reshape(T, H, W)
+
 def _frame_dt(row, T):
     try:
         t = _array(row["t"], np.float64)  # t is stored as float64
@@ -55,7 +58,7 @@ def _frame_dt(row, T):
         return FRAME_DT
     return float(t[-1] - t[0]) / (T - 1) if len(t) == T else FRAME_DT
 
-def extract(regimes, out, cache="realpde_raw", n_snapshots=990, stride=4, t0=0):
+def extract(regimes, out, cache="realpde_raw", n_snapshots=990, stride=4, t0=0, field="vo"):
     ds = open_real(cache)
     idx = available(ds)
     keys = [float(r) for r in regimes]
@@ -66,7 +69,7 @@ def extract(regimes, out, cache="realpde_raw", n_snapshots=990, stride=4, t0=0):
             raise SystemExit(f"Re={key:g} not in {SCENARIO}")
         row = ds[idx[match[0]][0]]
         T, H, W = int(row["shape_t"]), int(row["shape_h"]), int(row["shape_w"])
-        vo = _vorticity(row, T, H, W)[t0:t0 + stride * n_snapshots:stride]
+        vo = _field(row, T, H, W, field)[t0:t0 + stride * n_snapshots:stride]
         if vo.shape[0] < n_snapshots:
             raise SystemExit(f"{key}: only {vo.shape[0]} frames at stride {stride}")
         nan_frac.append(float(np.isnan(vo).mean()))

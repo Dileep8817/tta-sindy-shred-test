@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .cylinder import REPO_ID, _frame_dt, _vorticity, load
+from .cylinder import REPO_ID, _field, _frame_dt, load
 
 SCENARIO = "controlled_cylinder"
 RE = [1781, 2625, 3562, 4406, 5343, 6281, 7125, 8062, 9000, 9843]
@@ -49,7 +49,7 @@ def grid(re_values=RE, f_values=F):
             if (float(r), round(float(f), 1)) not in miss]
 
 
-def extract(regimes, out, cache="realpde_raw", n_snapshots=990, stride=4, t0=0):
+def extract(regimes, out, cache="realpde_raw", n_snapshots=990, stride=4, t0=0, field="vo"):
     ds = open_real(cache)
     idx = available(ds)
     keys = [(float(r), float(f)) for r, f in regimes]
@@ -60,7 +60,7 @@ def extract(regimes, out, cache="realpde_raw", n_snapshots=990, stride=4, t0=0):
             raise SystemExit(f"{key} not in {SCENARIO}")
         row = ds[idx[match[0]][0]]
         T, H, W = int(row["shape_t"]), int(row["shape_h"]), int(row["shape_w"])
-        vo = _vorticity(row, T, H, W)[t0:t0 + stride * n_snapshots:stride]
+        vo = _field(row, T, H, W, field)[t0:t0 + stride * n_snapshots:stride]
         if vo.shape[0] < n_snapshots:
             raise SystemExit(f"{key}: only {vo.shape[0]} frames at stride {stride}")
         nan_frac.append(float(np.isnan(vo).mean()))

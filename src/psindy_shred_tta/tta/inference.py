@@ -62,13 +62,12 @@ def infer_dynamics_context(model, xi0, xi1, decoder_family, z_anchor, y_calib,
 
     def loss_of(c: float) -> float:
         r = residual(c)
-        loss = float(r @ r) + prior * c * c
-        # a divergent rollout gives NaN; map it to inf so the grid never selects it
-        return loss if np.isfinite(loss) else float("inf")
+        v = float(r @ r) + prior * c * c
+        return v if np.isfinite(v) else float("inf")
 
     grid = np.linspace(-bound, bound, int(bracket_grid))
     grid_loss = [loss_of(float(g)) for g in grid]
-    c = float(grid[int(np.argmin(grid_loss))])
+    c = float(grid[int(np.argmin(grid_loss))]) if np.isfinite(min(grid_loss)) else 0.0
 
     loss = loss_init = float(np.min(grid_loss))
     mu = float(lm_mu0)

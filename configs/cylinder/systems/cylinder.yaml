@@ -1,0 +1,17 @@
+# RealPDEBench cylinder wake, real PIV vorticity on 64 x 128. One parameter: Re.
+# 990 frames at stride 4: dt = 0.02 s, 19.8 s, shedding period ~45-59 rows.
+
+data:
+  system: cylinder
+  parameter: Re
+  file: Data/cylinder_real.npz
+  regimes: [3843, 3937, 4031, 4125, 4218, 4312, 4406,
+            4500, 4593, 4687, 4781, 4875, 4968, 5062]
+  train_regimes: [4031, 4125, 4218, 4312, 4406, 4500, 4593, 4687, 4781, 4875]
+  test_regimes:  [3843, 3937, 4968, 5062]   # |c_true| <= 2.15
+
+family:
+  fit_hi: 800
+
+eval:
+  horizons: [1, 25, 50, 100, 200, 400, 550]

@@ -1,0 +1,9 @@
+# Base cylinder config (5 seeds, dt 0.02 s) on streamwise velocity u instead of vorticity.
+name: velocity_u
+stage: all
+systems: [cylinder]
+seeds: [0, 1, 2, 3, 4]
+
+override:
+  data.file: Data/cylinder_real_u.npz
+  real.field: u

@@ -1,0 +1,59 @@
+# Defaults for every cylinder experiment. Same layout and values as configs/navier_stokes/base.yaml,
+# minus keys the cylinder engine does not use (data.dir, sensors.placement/channels/seed/noise,
+# family.order_c, eval.arms, save_fields). systems/*.yaml overrides these; sweeps override those.
+# Any key not listed here is rejected as unknown.
+
+seed: 0
+device: cuda
+
+data:
+  system: null
+  parameter: null
+  file: null                  # extracted npz
+  regimes: []                 # every regime to extract
+  train_regimes: []
+  test_regimes: []
+  val_snapshots: 99           # per source regime: 99 / 990 = 0.1
+  test_snapshots: 99
+
+sensors:
+  num: 32
+
+model:
+  latent_dim: 12
+  poly_order: 2
+  lags: 20
+
+train:
+  num_epochs: 800
+  thres_epoch: 200
+  lr: 1.0e-3
+  sindy_regularization: 10.0
+  threshold: 0.25
+  batch_size: 128
+
+family:
+  fit_lo: 0
+  fit_hi: null
+  ridge_xi0: 1.0e-2
+  ridge_xi1: 1.0e-2
+  ridge_dw0: 1.0e-3
+  ridge_dw1: 1.0e-2
+
+tta:
+  calib_window: [10, 25, 50, 75, 100, 150, 200, 300, 400]  # every C is evaluated in each run
+  lambda_dyn: 1.0e-3
+  lambda_dec: 1.0
+  c_max: 3.0
+  bracket_grid: 61
+  lm_max_iter: 50
+  lm_mu0: 1.0e-3
+  lm_fd_eps: 1.0e-3
+
+eval:
+  horizons: [1, 25, 50, 100, 200, 500]
+
+real:                         # replaces solver: real data, extracted once
+  n_snapshots: 990
+  stride: 4
+  field: vo                   # vo (vorticity), u or v
