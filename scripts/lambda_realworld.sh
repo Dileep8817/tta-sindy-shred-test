@@ -12,7 +12,7 @@ export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4   # 6 jobs share the CPU cores during
 mkdir -p logs/realworld
 
 # environment: PyTorch comes with Lambda Stack; numpy pinned for the system matplotlib
-python3 -m pip install -q --user "numpy<1.25" "pysindy==1.7.5" scikit-learn pyyaml pandas matplotlib datasets huggingface_hub
+python3 -m pip install -q --user "numpy<1.25" "pysindy==1.7.5" scikit-learn pyyaml pandas matplotlib datasets huggingface_hub "brotli>=1.2"   # old system brotli breaks the HF download
 python3 -c "import torch; assert torch.cuda.is_available(), 'no GPU visible'; print('GPU:', torch.cuda.get_device_name(0))"
 
 # u fields from RealPDEBench, extracted once (skipped if Data/ already holds them)
